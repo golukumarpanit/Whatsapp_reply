@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp Sheet Chat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="side-head">
+      <b>WhatsApp Chats</b>
+      <span class="badge" id="status">Loading...</span>
+      <button class="sync-btn" onclick="loadFromSheet()">↻ Sync</button>
+    </div>
+    <div class="search-box">
+      <input type="text" id="searchInp" placeholder="Search number..." oninput="renderSidebar()">
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="chat">
+    <div class="chat-head">
+      <div class="avatar" id="av">#</div>
+      <div>
+        <b id="num">Select a number</b><br>
+        <small id="sub-status">click a chat to view</small>
+      </div>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="footer">
+      <input type="text" id="inp" placeholder="Type a message" onkeypress="if(event.key==='Enter')send()">
+      <button onclick="send()">➤</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

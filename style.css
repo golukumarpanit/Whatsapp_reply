@@ -1,0 +1,265 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+  background: #d1d7db;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.app {
+  width: 95%;
+  max-width: 1050px;
+  height: 92vh;
+  background: #fff;
+  display: flex;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 35%;
+  min-width: 280px;
+  border-right: 1px solid #e9edef;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.side-head {
+  background: #f0f2f5;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.badge {
+  font-size: 11px;
+  background: #d9fdd3;
+  color: #008069;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-weight: bold;
+}
+
+.sync-btn {
+  background: #008069;
+  color: #fff;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Search Bar */
+.search-box {
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: none;
+  background: #f0f2f5;
+  font-size: 13px;
+  outline: none;
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  gap: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0f2f5;
+  transition: background 0.15s;
+}
+
+.item:hover,
+.item.active {
+  background: #f0f2f5;
+}
+
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #008069;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.info {
+  flex: 1;
+  overflow: hidden;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  color: #111b21;
+}
+
+.bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.time {
+  font-size: 11px;
+  color: #667781;
+}
+
+.last {
+  font-size: 13px;
+  color: #667781;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 175px;
+}
+
+/* Unread WhatsApp Style */
+.item.unread .top span:first-child {
+  font-weight: 700;
+  color: #111b21;
+}
+
+.item.unread .time {
+  color: #25d366;
+  font-weight: 600;
+}
+
+.item.unread .last {
+  font-weight: 700;
+  color: #111b21;
+}
+
+.unread-badge {
+  background: #25d366;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+}
+
+/* Chat Box */
+.chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #efeae2;
+}
+
+.chat-head {
+  background: #f0f2f5;
+  padding: 10px 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #e9edef;
+}
+
+.chat-head small {
+  color: #667781;
+}
+
+.msgs {
+  flex: 1;
+  padding: 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg {
+  max-width: 70%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+  line-height: 1.4;
+}
+
+.sent {
+  background: #d9fdd3;
+  align-self: flex-end;
+}
+
+.received {
+  background: #fff;
+  align-self: flex-start;
+}
+
+.ts {
+  font-size: 10px;
+  color: #667781;
+  float: right;
+  margin: 5px 0 0 8px;
+}
+
+.tick {
+  color: #53bdeb;
+  font-weight: bold;
+}
+
+.footer {
+  background: #f0f2f5;
+  padding: 10px;
+  display: flex;
+  gap: 10px;
+}
+
+.footer input {
+  flex: 1;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 20px;
+  outline: none;
+  font-size: 14px;
+}
+
+.footer button {
+  background: #008069;
+  color: #fff;
+  border: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+}
