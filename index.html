@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>WhatsApp Sheet Chat</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="app">
+<div class="app" id="app">
   <div class="sidebar">
     <div class="side-head">
       <b>WhatsApp Chats</b>
@@ -23,8 +23,9 @@
 
   <div class="chat">
     <div class="chat-head">
+      <button class="back-btn" onclick="closeChat()">←</button>
       <div class="avatar" id="av">#</div>
-      <div>
+      <div class="head-info">
         <b id="num">Select a number</b><br>
         <small id="sub-status">click a chat to view</small>
       </div>

@@ -11,12 +11,14 @@ body {
   justify-content: center;
   align-items: center;
   height: 100vh;
+  height: 100dvh;
 }
 
 .app {
   width: 95%;
   max-width: 1050px;
   height: 92vh;
+  height: 92dvh;
   background: #fff;
   display: flex;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
@@ -82,6 +84,7 @@ body {
 .list {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .item {
@@ -193,14 +196,32 @@ body {
   border-bottom: 1px solid #e9edef;
 }
 
+.head-info {
+  flex: 1;
+  overflow: hidden;
+}
+
 .chat-head small {
   color: #667781;
+}
+
+/* Back Button (Desktop par chhupa rahega) */
+.back-btn {
+  display: none;
+  background: transparent;
+  border: none;
+  font-size: 22px;
+  color: #111b21;
+  cursor: pointer;
+  padding: 4px 6px;
+  line-height: 1;
 }
 
 .msgs {
   flex: 1;
   padding: 18px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -213,6 +234,7 @@ body {
   font-size: 14px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
   line-height: 1.4;
+  word-wrap: break-word;
 }
 
 .sent {
@@ -250,7 +272,7 @@ body {
   border: none;
   border-radius: 20px;
   outline: none;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .footer button {
@@ -262,4 +284,86 @@ body {
   border-radius: 50%;
   cursor: pointer;
   font-size: 16px;
+  flex-shrink: 0;
+}
+
+/* ===== MOBILE APP VIEW ===== */
+@media (max-width: 768px) {
+  body {
+    background: #fff;
+  }
+
+  .app {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-width: 100%;
+    border-right: none;
+  }
+
+  .chat {
+    display: none;
+    width: 100%;
+  }
+
+  /* Jab chat open ho */
+  .app.chat-open .sidebar {
+    display: none;
+  }
+
+  .app.chat-open .chat {
+    display: flex;
+  }
+
+  .back-btn {
+    display: block;
+  }
+
+  .side-head {
+    background: #008069;
+    color: #fff;
+    padding: 14px 16px;
+  }
+
+  .sync-btn {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+  }
+
+  .chat-head {
+    background: #008069;
+    color: #fff;
+    padding: 10px 12px;
+  }
+
+  .chat-head small {
+    color: #e9edef;
+  }
+
+  .back-btn {
+    color: #fff;
+  }
+
+  .last {
+    max-width: 65vw;
+  }
+
+  .msgs {
+    padding: 12px;
+  }
+
+  .msg {
+    max-width: 85%;
+    font-size: 15px;
+  }
+
+  .footer {
+    padding: 8px;
+  }
 }

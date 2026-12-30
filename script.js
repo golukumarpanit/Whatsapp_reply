@@ -233,6 +233,16 @@ function selectChat(num) {
     }
   }
 
+  // selectChat(num) ke andar ye 1 line add karein:
+document.getElementById("app").classList.add("chat-open");
+
+// Aur ye naya function add karein:
+function closeChat() {
+  document.getElementById("app").classList.remove("chat-open");
+  activeNumber = "";
+  renderSidebar();
+}
+
   updateHeaderStatus(num);
   renderSidebar();
   renderMessages(num);
