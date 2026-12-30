@@ -1,17 +1,44 @@
-// 1. अपना deployed Google Apps Script Web App URL यहाँ डालें (https://google.com...)
-const SCRIPT_URL = "https://docs.google.com/spreadsheets/d/1zHHuXUEvlPkyLUfVfTCg7yIt06YOecfxVFsd2N8egKo/edit?gid=0#gid=0";
+// 1. Apna deployed Google Apps Script Web App URL yahan dalein (https://script.google.com/macros/s/.../exec)
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyvTnNrna_cnRQlwO5oreXMtMFSjonU7dXULpXe76QNRjNkyPLL3Oi28RoMhDdR8tMXPg/exec";
 
-// 2. आपकी Google Sheet का लिंक (Ensure Sheet is shared as 'Anyone with the link')
+// 2. Aapki Google Sheet ka link (Share: 'Anyone with the link')
 const RAW_SHEET_LINK = "https://docs.google.com/spreadsheets/d/1zHHuXUEvlPkyLUfVfTCg7yIt06YOecfxVFsd2N8egKo/edit?gid=0#gid=0";
 const SHEET_URL = RAW_SHEET_LINK.split("/edit").shift() + "/gviz/tq?tqx=out:json";
 
 let groupedChats = {};
-let sentHistory = JSON.parse(localStorage.getItem("wa_sent")) || {};
-let seenCounts = JSON.parse(localStorage.getItem("wa_seen")) || {};
+let lastTotalCounts = {}; // Sirf naye message par tone bajane ke liye
 let activeNumber = "";
 let isFirstLoad = true;
 
-const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const avatarColors = ["#00a884", "#008069", "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#ef4444", "#14b8a6"];
+
+function getAvatarColor(num) {
+  let sum = 0;
+  for (let i = 0; i < num.length; i++) sum += num.charCodeAt(i);
+  return avatarColors[sum % avatarColors.length];
+}
+
+const now = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[m]));
+}
+
+function formatShortTime(rawTime) {
+  if (!rawTime) return "";
+  const s = String(rawTime).trim();
+  const parts = s.split(" ");
+  if (parts.length >= 2 && parts[1].includes(":")) {
+    return parts.slice(1).join(" ");
+  }
+  return s;
+}
 
 function playTing() {
   try {
@@ -29,7 +56,6 @@ function playTing() {
   } catch (e) {}
 }
 
-// शीट में 'NEW' स्टेटस को 'READ' करने का फंक्शन
 async function markNumberAsReadInSheet(num) {
   if (!SCRIPT_URL.startsWith("https://script.google.com")) return;
   try {
@@ -48,22 +74,21 @@ async function markNumberAsReadInSheet(num) {
 }
 
 async function loadFromSheet() {
-  const st = document.getElementById('status');
-  st.innerText = "Syncing...";
+  const st = document.getElementById("status");
+  if (st) st.innerText = "Syncing...";
+
   try {
-    const res = await fetch(SHEET_URL);
+    const res = await fetch(SHEET_URL + "&t=" + Date.now());
     const text = await res.text();
-    
-    // अगर शीट पब्लिक नहीं है तो Google Login HTML आता है
+
     if (!text.includes("google.visualization.Query.setResponse")) {
-      st.innerText = "Sheet Private!";
+      if (st) st.innerText = "Sheet Private!";
       console.error("Google Sheet ko 'Anyone with the link' par share karein.");
       return;
     }
 
     const json = JSON.parse(text.substring(47, text.length - 2));
-    const rows = json.table.rows;
-
+    const rows = json.table.rows || [];
     const newGrouped = {};
 
     rows.forEach((r, idx) => {
@@ -77,76 +102,110 @@ async function loadFromSheet() {
 
       const cleanDigits = rawNum.replace(/[^0-9]/g, "");
       if (!cleanDigits) return;
-      
+
       const num = "+" + cleanDigits;
       if (!newGrouped[num]) newGrouped[num] = [];
-      newGrouped[num].push({ text: msg, type: 'received', time: rawTime, status: statusCol, rowIdx: idx + 2 });
+
+      const type = statusCol === "SENT" ? "sent" : "received";
+      newGrouped[num].push({
+        text: msg,
+        type,
+        time: rawTime,
+        status: statusCol || "NEW",
+        rowIdx: idx + 2
+      });
     });
 
-    let hasNewIncoming = false;
-    Object.keys(newGrouped).forEach(num => {
-      const total = newGrouped[num].length;
-      if (seenCounts[num] === undefined) {
-        const readMsgs = newGrouped[num].filter(m => m.status === "READ").length;
-        seenCounts[num] = readMsgs;
-      }
+    let hasBrandNewMsg = false;
 
+    Object.keys(newGrouped).forEach(num => {
+      const receivedMsgs = newGrouped[num].filter(m => m.type === "received");
+      const totalReceived = receivedMsgs.length;
+      const prevReceived = lastTotalCounts[num] || 0;
+
+      // Tone sirf tab bajega jab sach mein naya incoming message aaye
+      if (!isFirstLoad && totalReceived > prevReceived) {
+        hasBrandNewMsg = true;
+      }
+      lastTotalCounts[num] = totalReceived;
+
+      // Agar chat abhi khuli hai aur koi NEW message hai to READ + Blue Tick bhejein
       if (num === activeNumber) {
-        const hasUnreadInSheet = newGrouped[num].some(m => m.status === "NEW");
-        if (total > seenCounts[num] || hasUnreadInSheet) {
-          seenCounts[num] = total;
-          newGrouped[num].forEach(m => m.status = "READ");
-          hasNewIncoming = true;
+        const hasUnread = receivedMsgs.some(m => m.status !== "READ");
+        if (hasUnread) {
+          receivedMsgs.forEach(m => (m.status = "READ"));
           markNumberAsReadInSheet(num);
         }
-      } else if (total > seenCounts[num]) {
-        hasNewIncoming = true;
       }
     });
 
-    localStorage.setItem("wa_seen", JSON.stringify(seenCounts));
     groupedChats = newGrouped;
 
-    if (hasNewIncoming && !isFirstLoad) playTing();
+    if (hasBrandNewMsg) playTing();
     isFirstLoad = false;
 
     renderSidebar();
-    if (activeNumber) renderMessages(activeNumber);
-    st.innerText = "Live (" + Object.keys(groupedChats).length + ")";
+    if (activeNumber) {
+      updateHeaderStatus(activeNumber);
+      renderMessages(activeNumber);
+    }
+
+    if (st) st.innerText = "Live (" + Object.keys(groupedChats).length + ")";
   } catch (err) {
     console.error("Fetch Error:", err);
-    st.innerText = "Error";
+    if (st) st.innerText = "Error";
+  }
+}
+function updateHeaderStatus(num) {
+  const msgs = groupedChats[num] || [];
+  const received = msgs.filter(m => m.type === "received");
+  const lastRec = received[received.length - 1];
+  const subEl = document.getElementById("sub-status");
+  if (subEl) {
+    subEl.innerText = lastRec ? `Last msg: ${lastRec.time}` : "WhatsApp Contact";
   }
 }
 
 function renderSidebar() {
-  const listEl = document.getElementById('list');
-  const query = document.getElementById('searchInp').value.toLowerCase();
+  const listEl = document.getElementById("list");
+  if (!listEl) return;
+
+  const query = (document.getElementById("searchInp")?.value || "").toLowerCase();
   listEl.innerHTML = "";
 
-  Object.keys(groupedChats).forEach(num => {
+  // Newest message wala number hamesha TOP par (rowIdx descending)
+  const sortedNumbers = Object.keys(groupedChats).sort((a, b) => {
+    const lastA = groupedChats[a][groupedChats[a].length - 1];
+    const lastB = groupedChats[b][groupedChats[b].length - 1];
+    return lastB.rowIdx - lastA.rowIdx;
+  });
+
+  sortedNumbers.forEach(num => {
     if (!num.toLowerCase().includes(query)) return;
 
     const msgs = groupedChats[num];
     const lastMsg = msgs[msgs.length - 1];
-    const unreadCount = Math.max(0, msgs.length - (seenCounts[num] || 0));
 
-    const item = document.createElement('div');
-    item.className = `item ${num === activeNumber ? 'active' : ''} ${unreadCount > 0 ? 'unread' : ''}`;
+    // Cross-device unread count: seedha Sheet Column D se
+    const unreadCount = msgs.filter(m => m.type === "received" && m.status !== "READ").length;
+
+    const item = document.createElement("div");
+    item.className = `item ${num === activeNumber ? "active" : ""} ${unreadCount > 0 ? "unread" : ""}`;
     item.onclick = () => selectChat(num);
 
-    const shortTime = lastMsg.time.includes(' ') ? lastMsg.time.split(' ')[1] : lastMsg.time;
+    const shortTime = formatShortTime(lastMsg.time);
+    const avColor = getAvatarColor(num);
 
     item.innerHTML = `
-      <div class="avatar">${num.slice(-2)}</div>
+      <div class="avatar" style="background:${avColor}; color:#fff;">${num.slice(-2)}</div>
       <div class="info">
         <div class="top">
           <span>${num}</span>
-          <span class="time">${shortTime}</span>
+          <span class="time">${escapeHtml(shortTime)}</span>
         </div>
         <div class="bottom">
-          <span class="last">${lastMsg.text}</span>
-          ${unreadCount > 0 ? `<span class="unread-badge">${unreadCount}</span>` : ''}
+          <span class="last">${escapeHtml(lastMsg.text)}</span>
+          ${unreadCount > 0 ? `<span class="unread-badge">${unreadCount}</span>` : ""}
         </div>
       </div>
     `;
@@ -156,40 +215,43 @@ function renderSidebar() {
 
 function selectChat(num) {
   activeNumber = num;
-  document.getElementById('num').innerText = num;
-  document.getElementById('av').innerText = num.slice(-2);
-  document.getElementById('sub-status').innerText = "WhatsApp Contact";
+  const numEl = document.getElementById("num");
+  if (numEl) numEl.innerText = num;
+
+  const av = document.getElementById("av");
+  if (av) {
+    av.innerText = num.slice(-2);
+    av.style.background = getAvatarColor(num);
+    av.style.color = "#fff";
+  }
 
   if (groupedChats[num]) {
-    const hasUnreadInSheet = groupedChats[num].some(m => m.status === "NEW");
-    groupedChats[num].forEach(m => m.status = "READ");
-    seenCounts[num] = groupedChats[num].length;
-    localStorage.setItem("wa_seen", JSON.stringify(seenCounts));
-
-    if (hasUnreadInSheet) {
+    const unreadMsgs = groupedChats[num].filter(m => m.type === "received" && m.status !== "READ");
+    if (unreadMsgs.length > 0) {
+      unreadMsgs.forEach(m => (m.status = "READ"));
       markNumberAsReadInSheet(num);
     }
   }
 
+  updateHeaderStatus(num);
   renderSidebar();
   renderMessages(num);
 }
 
 function renderMessages(num) {
-  const msgsEl = document.getElementById('msgs');
+  const msgsEl = document.getElementById("msgs");
+  if (!msgsEl) return;
   msgsEl.innerHTML = "";
 
-  const received = groupedChats[num] || [];
-  const sent = sentHistory[num] || [];
-  const allMsgs = [...received, ...sent];
+  const allMsgs = groupedChats[num] || [];
 
   allMsgs.forEach(m => {
-    const div = document.createElement('div');
+    const div = document.createElement("div");
     div.className = `msg ${m.type}`;
-    const timeStr = m.time.includes(' ') ? m.time.split(' ')[1] : m.time;
+    const timeStr = formatShortTime(m.time);
     div.innerHTML = `
-      ${m.text}
-      <span class="ts">${timeStr} ${m.type === 'sent' ? '<span class="tick">✓✓</span>' : ''}</span>
+      ${escapeHtml(m.text)}
+      <span class="ts">${escapeHtml(timeStr)} ${m.type === "sent" ? '<span class="tick">✓✓</span>' : ""}</span>
     `;
     msgsEl.appendChild(div);
   });
@@ -198,15 +260,24 @@ function renderMessages(num) {
 }
 
 async function send() {
-  const inp = document.getElementById('inp');
+  const inp = document.getElementById("inp");
   const text = inp.value.trim();
   if (!text || !activeNumber) return;
 
-  if (!sentHistory[activeNumber]) sentHistory[activeNumber] = [];
-  sentHistory[activeNumber].push({ text, type: 'sent', time: now() });
-  localStorage.setItem("wa_sent", JSON.stringify(sentHistory));
+  if (!groupedChats[activeNumber]) groupedChats[activeNumber] = [];
+  const nextRow = Math.max(2, ...Object.values(groupedChats).flat().map(m => m.rowIdx || 2)) + 1;
+
+  // Turant screen par dikhane ke liye
+  groupedChats[activeNumber].push({
+    text,
+    type: "sent",
+    time: now(),
+    status: "SENT",
+    rowIdx: nextRow
+  });
 
   inp.value = "";
+  renderSidebar();
   renderMessages(activeNumber);
 
   if (SCRIPT_URL.startsWith("https://script.google.com")) {
@@ -216,6 +287,7 @@ async function send() {
         mode: "no-cors",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          action: "send",
           number: activeNumber.replace("+", ""),
           message: text
         })
