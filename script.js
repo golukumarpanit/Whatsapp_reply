@@ -9,8 +9,16 @@ let groupedChats = {};
 let lastTotalCounts = {}; // Sirf naye message par tone bajane ke liye
 let activeNumber = "";
 let isFirstLoad = true;
+const originalTitle = document.title; // Tab notification ke liye
+
+// Contact names save karne ke liye (optional): { "+919876543210": "Rahul" }
+const savedContacts = {};
 
 const avatarColors = ["#00a884", "#008069", "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#ef4444", "#14b8a6"];
+
+function getDisplayName(num) {
+  return savedContacts[num] ? `${savedContacts[num]}` : num;
+}
 
 function getAvatarColor(num) {
   let sum = 0;
@@ -38,6 +46,24 @@ function formatShortTime(rawTime) {
     return parts.slice(1).join(" ");
   }
   return s;
+}
+
+function extractDatePart(rawTime) {
+  if (!rawTime) return "";
+  const s = String(rawTime).trim();
+  const parts = s.split(" ");
+  if (parts.length >= 2 && parts[1].includes(":")) {
+    return parts[0];
+  }
+  return "";
+}
+
+function updateTabNotification() {
+  let totalUnread = 0;
+  Object.keys(groupedChats).forEach(num => {
+    totalUnread += groupedChats[num].filter(m => m.type === "received" && m.status !== "READ").length;
+  });
+  document.title = totalUnread > 0 ? `(${totalUnread}) New Message - ${originalTitle}` : originalTitle;
 }
 
 function playTing() {
@@ -123,13 +149,11 @@ async function loadFromSheet() {
       const totalReceived = receivedMsgs.length;
       const prevReceived = lastTotalCounts[num] || 0;
 
-      // Tone sirf tab bajega jab sach mein naya incoming message aaye
       if (!isFirstLoad && totalReceived > prevReceived) {
         hasBrandNewMsg = true;
       }
       lastTotalCounts[num] = totalReceived;
 
-      // Agar chat abhi khuli hai aur koi NEW message hai to READ + Blue Tick bhejein
       if (num === activeNumber) {
         const hasUnread = receivedMsgs.some(m => m.status !== "READ");
         if (hasUnread) {
@@ -144,10 +168,11 @@ async function loadFromSheet() {
     if (hasBrandNewMsg) playTing();
     isFirstLoad = false;
 
+    updateTabNotification();
     renderSidebar();
     if (activeNumber) {
       updateHeaderStatus(activeNumber);
-      renderMessages(activeNumber);
+      renderMessages(activeNumber, false); // Auto-scroll false: user upar ho to disturb na ho
     }
 
     if (st) st.innerText = "Live (" + Object.keys(groupedChats).length + ")";
@@ -156,6 +181,7 @@ async function loadFromSheet() {
     if (st) st.innerText = "Error";
   }
 }
+
 function updateHeaderStatus(num) {
   const msgs = groupedChats[num] || [];
   const received = msgs.filter(m => m.type === "received");
@@ -173,7 +199,6 @@ function renderSidebar() {
   const query = (document.getElementById("searchInp")?.value || "").toLowerCase();
   listEl.innerHTML = "";
 
-  // Newest message wala number hamesha TOP par (rowIdx descending)
   const sortedNumbers = Object.keys(groupedChats).sort((a, b) => {
     const lastA = groupedChats[a][groupedChats[a].length - 1];
     const lastB = groupedChats[b][groupedChats[b].length - 1];
@@ -181,12 +206,11 @@ function renderSidebar() {
   });
 
   sortedNumbers.forEach(num => {
-    if (!num.toLowerCase().includes(query)) return;
+    const displayName = getDisplayName(num);
+    if (!num.toLowerCase().includes(query) && !displayName.toLowerCase().includes(query)) return;
 
     const msgs = groupedChats[num];
     const lastMsg = msgs[msgs.length - 1];
-
-    // Cross-device unread count: seedha Sheet Column D se
     const unreadCount = msgs.filter(m => m.type === "received" && m.status !== "READ").length;
 
     const item = document.createElement("div");
@@ -197,10 +221,10 @@ function renderSidebar() {
     const avColor = getAvatarColor(num);
 
     item.innerHTML = `
-      <div class="avatar" style="background:${avColor}; color:#fff;">${num.slice(-2)}</div>
+      <div class="avatar" style="background:${avColor}; color:#fff;">${displayName.slice(-2).toUpperCase()}</div>
       <div class="info">
         <div class="top">
-          <span>${num}</span>
+          <span>${escapeHtml(displayName)}</span>
           <span class="time">${escapeHtml(shortTime)}</span>
         </div>
         <div class="bottom">
@@ -215,12 +239,14 @@ function renderSidebar() {
 
 function selectChat(num) {
   activeNumber = num;
+  const displayName = getDisplayName(num);
+
   const numEl = document.getElementById("num");
-  if (numEl) numEl.innerText = num;
+  if (numEl) numEl.innerText = displayName;
 
   const av = document.getElementById("av");
   if (av) {
-    av.innerText = num.slice(-2);
+    av.innerText = displayName.slice(-2).toUpperCase();
     av.style.background = getAvatarColor(num);
     av.style.color = "#fff";
   }
@@ -233,29 +259,46 @@ function selectChat(num) {
     }
   }
 
-  // selectChat(num) ke andar ye 1 line add karein:
-document.getElementById("app").classList.add("chat-open");
+  const app = document.getElementById("app");
+  if (app) app.classList.add("chat-open");
 
-// Aur ye naya function add karein:
+  updateTabNotification();
+  updateHeaderStatus(num);
+  renderSidebar();
+  renderMessages(num, true); // Chat kholne par hamesha neeche scroll ho
+}
+
+// closeChat() ko selectChat() ke bahar sahi jagah rakha hai
 function closeChat() {
-  document.getElementById("app").classList.remove("chat-open");
+  const app = document.getElementById("app");
+  if (app) {
+    app.classList.remove("chat-open");
+  }
   activeNumber = "";
   renderSidebar();
 }
 
-  updateHeaderStatus(num);
-  renderSidebar();
-  renderMessages(num);
-}
-
-function renderMessages(num) {
+function renderMessages(num, forceScroll = false) {
   const msgsEl = document.getElementById("msgs");
   if (!msgsEl) return;
-  msgsEl.innerHTML = "";
 
+  // Check karein ki refresh se pehle user neeche tha ya upar
+  const isNearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 100;
+
+  msgsEl.innerHTML = "";
   const allMsgs = groupedChats[num] || [];
+  let lastDate = "";
 
   allMsgs.forEach(m => {
+    const currentDate = extractDatePart(m.time);
+    if (currentDate && currentDate !== lastDate) {
+      lastDate = currentDate;
+      const dateDiv = document.createElement("div");
+      dateDiv.style.cssText = "align-self:center; background:#e2e8f0; color:#475569; font-size:11px; padding:4px 10px; border-radius:12px; margin:8px 0; font-weight:500;";
+      dateDiv.innerText = currentDate;
+      msgsEl.appendChild(dateDiv);
+    }
+
     const div = document.createElement("div");
     div.className = `msg ${m.type}`;
     const timeStr = formatShortTime(m.time);
@@ -266,7 +309,9 @@ function renderMessages(num) {
     msgsEl.appendChild(div);
   });
 
-  msgsEl.scrollTop = msgsEl.scrollHeight;
+  if (forceScroll || isNearBottom) {
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
 }
 
 async function send() {
@@ -277,7 +322,6 @@ async function send() {
   if (!groupedChats[activeNumber]) groupedChats[activeNumber] = [];
   const nextRow = Math.max(2, ...Object.values(groupedChats).flat().map(m => m.rowIdx || 2)) + 1;
 
-  // Turant screen par dikhane ke liye
   groupedChats[activeNumber].push({
     text,
     type: "sent",
@@ -288,7 +332,7 @@ async function send() {
 
   inp.value = "";
   renderSidebar();
-  renderMessages(activeNumber);
+  renderMessages(activeNumber, true); // Send karte hi neeche scroll ho
 
   if (SCRIPT_URL.startsWith("https://script.google.com")) {
     try {
@@ -306,6 +350,17 @@ async function send() {
       console.error("Failed to send via Apps Script:", e);
     }
   }
+}
+
+// Enter key dabane par message send karne ke liye
+const msgInput = document.getElementById("inp");
+if (msgInput) {
+  msgInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
 }
 
 loadFromSheet();
